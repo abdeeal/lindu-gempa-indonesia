@@ -1,0 +1,77 @@
+:root {
+  --malam: #0f1f2b;
+  --malam-2: #1b3140;
+  --kabut: #a9bcc8;
+  --tinta: #16242e;
+  --redup: #566874;
+  --garis: #dbe2e6;
+  --dangkal: #f0653f;
+  --menengah: #e3ab2f;
+  --dalam: #4a97d6;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #fff; color: var(--tinta); font: 16px/1.5 Archivo, "Segoe UI", Arial, sans-serif; }
+.isi { width: min(1180px, 100% - 40px); margin-inline: auto; }
+h1, h2, p, dl, dd, figure { margin: 0; }
+a { color: inherit; text-underline-offset: 3px; }
+
+/* Bagian atas: judul, filter, peta, angka ringkasan */
+.gelap { background: var(--malam); color: #fff; padding: 36px 0 32px; }
+.judul { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; }
+h1 { font-size: 56px; line-height: 1; font-weight: 700; font-stretch: 75%; }
+.judul p { color: var(--kabut); max-width: 90ch; }
+.filter { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 24px 0 16px; }
+.filter label { display: grid; gap: 4px; font-size: 14px; color: var(--kabut); }
+select, button { font: inherit; font-size: 16px; min-height: 44px; border-radius: 6px; padding: 0 14px; cursor: pointer; }
+select { background: var(--malam-2); color: #fff; border: 1px solid #38525f; min-width: 160px; }
+button { background: #fff; color: var(--tinta); border: 1px solid #fff; font-weight: 600; }
+button.polos { background: none; color: #fff; border-color: #38525f; font-weight: 400; }
+:focus-visible { outline: 3px solid var(--menengah); outline-offset: 2px; }
+.kanvas { position: relative; }
+.peta .kanvas { aspect-ratio: 49 / 18.5; mask-image: linear-gradient(90deg, transparent, #000 2%, #000 97%, transparent); }
+figcaption { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 14px; color: var(--kabut); margin-top: 10px; }
+.k::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; background: var(--warna); }
+.dangkal { --warna: var(--dangkal); }
+.menengah { --warna: var(--menengah); }
+.dalam { --warna: var(--dalam); }
+.angka { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-top: 28px; padding-top: 20px; border-top: 1px solid #2b4352; }
+dt { font-size: 14px; color: var(--kabut); }
+.angka dd:not(.ket) { font-size: 40px; line-height: 1.15; font-weight: 700; font-stretch: 75%; font-variant-numeric: tabular-nums; }
+.ket { font-size: 14px; color: var(--kabut); }
+
+/* Grafik */
+main { display: grid; grid-template-columns: 3fr 2fr; gap: 48px 56px; padding: 48px 0; animation: muncul .7s ease-out both; }
+main section { min-width: 0; }
+.lebar { grid-column: 1 / -1; }
+h2 { font-size: 22px; line-height: 1.25; font-weight: 700; }
+main p { color: var(--redup); margin: 4px 0 16px; max-width: 75ch; }
+.tren { height: 280px; }
+.wilayah, .kedalaman { height: 320px; }
+
+.gulir { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 10px 16px 10px 0; border-bottom: 1px solid var(--garis); white-space: nowrap; }
+th { font-size: 14px; color: var(--redup); font-weight: 600; }
+.n { text-align: right; }
+td:last-child, th:last-child { padding-right: 0; }
+
+footer { border-top: 1px solid var(--garis); padding: 28px 0 48px; font-size: 14px; color: var(--redup); }
+footer h2 { font-size: 16px; color: var(--tinta); }
+footer p { max-width: 90ch; margin-top: 8px; overflow-wrap: anywhere; }
+
+@keyframes muncul { from { opacity: 0; transform: translateY(16px); } }
+
+@media (max-width: 760px) {
+  .gelap { padding-top: 24px; }
+  h1 { font-size: 44px; }
+  .filter { display: grid; grid-template-columns: 1fr 1fr; }
+  .filter label:first-child { grid-column: 1 / -1; }
+  select { min-width: 0; width: 100%; }
+  .peta { margin-inline: -12px; }
+  figcaption { padding-inline: 12px; display: grid; }
+  .angka { grid-template-columns: 1fr 1fr; gap: 20px; }
+  .angka dd:not(.ket) { font-size: 34px; }
+  main { grid-template-columns: 1fr; gap: 40px; padding: 36px 0; }
+  .tren { height: 240px; }
+}
+@media (prefers-reduced-motion: reduce) { main { animation: none; } }
