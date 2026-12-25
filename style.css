@@ -70,6 +70,9 @@ footer p { max-width: 90ch; margin-top: 8px; overflow-wrap: anywhere; }
   .peta { margin-inline: -12px; }
   figcaption { padding-inline: 12px; display: grid; }
   .angka { grid-template-columns: 1fr 1fr; gap: 20px; }
+  th:nth-child(3), td:nth-child(3) { display: none; } /* wilayah disembunyikan agar magnitudo dan kedalaman muat */
+  td { white-space: normal; }
+  th, td { padding-right: 10px; }
   .angka dd:not(.ket) { font-size: 34px; }
   main { grid-template-columns: 1fr; gap: 40px; padding: 36px 0; }
   .tren { height: 240px; }
