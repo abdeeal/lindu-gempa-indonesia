@@ -136,6 +136,12 @@ th:last-child, td:last-child { padding-right: 0; }
 .mag b { font: 800 24px/1 var(--tampil); width: 1.9em; }
 .mag i { height: 12px; width: calc(var(--p) * 1.8px); background: var(--w); animation: tumbuh .8s cubic-bezier(.2, .8, .2, 1) both; transform-origin: left; }
 @keyframes tumbuh { from { transform: scaleX(0); } }
+/* Tabel: baris disembunyikan sampai terlihat, lalu masuk satu per satu (kelas diatur app.js) */
+.belum tr { opacity: 0; }
+.belum .mag i { animation: none; }
+.masuk tr { animation: barisMasuk .55s cubic-bezier(.2, .8, .2, 1) calc(var(--i) * 80ms) both; }
+.masuk .mag i { animation-delay: calc(var(--i) * 80ms + 200ms); }
+@keyframes barisMasuk { from { opacity: 0; transform: translateX(-36px); } }
 
 footer { padding: 40px 0 64px; font-size: 15px; color: var(--kabut); }
 footer h2 { font-size: 20px; color: var(--krem); }

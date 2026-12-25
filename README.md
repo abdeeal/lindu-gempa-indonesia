@@ -26,7 +26,7 @@ Chart.js:
 
 Fitur interaktif: filter wilayah, tahun, dan magnitudo; klik tahun atau batang untuk menyaring; penggeser waktu, jeda, dan suara; tarik ke samping untuk memutar peta 3D; penggeser magnitudo; tooltip.
 
-Animasi: gelombang gempa di peta, huruf judul yang ikut bergoyang, kamera yang bergerak mengikuti gulir, pena yang menggambar rekaman, titik energi yang tumbuh, dan angka ringkasan yang menghitung naik. Animasi dikurangi otomatis jika pengguna mengaktifkan pengaturan kurangi gerakan.
+Animasi: gelombang gempa di peta, huruf judul yang ikut bergoyang, kamera yang bergerak mengikuti gulir, pena yang menggambar rekaman, titik energi yang tumbuh, dan angka ringkasan yang menghitung naik. Setiap grafik Chart.js juga punya animasi masuk sendiri yang diputar saat pertama kali terlihat di layar. Animasi dikurangi otomatis jika pengguna mengaktifkan pengaturan kurangi gerakan.
 
 Berkas: `app.js` (dashboard Chart.js), `adegan.js` (peta dan penyelaman), `cerita.js` (rekaman dan energi).
 

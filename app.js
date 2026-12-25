@@ -44,6 +44,44 @@ Chart.defaults.plugins.tooltip.padding = 10;
 Chart.defaults.plugins.tooltip.displayColors = false;
 Object.assign(Chart.defaults.plugins.tooltip, { backgroundColor: KREM_PENUH, titleColor: '#0b0d38', bodyColor: '#0b0d38', cornerRadius: 0 });
 
+// ---------- Animasi masuk: diputar sekali, saat grafik pertama kali terlihat ----------
+const sudahTerlihat = new Set();
+const menunggu = new Map(); // id bagian -> fungsi gambar terakhir yang belum dijalankan
+// gambar(pertama) langsung dijalankan jika bagiannya sudah pernah terlihat. Kalau belum, disimpan dulu.
+function tampilkan(id, gambar) {
+  if (sudahTerlihat.has(id)) gambar(false);
+  else menunggu.set(id, gambar);
+}
+const pengamatGrafik = new IntersectionObserver(daftar => daftar.forEach(d => {
+  // Mulai jika 40% grafik terlihat, atau grafiknya sudah mengisi hampir separuh layar.
+  if (!d.isIntersecting || (d.intersectionRatio < 0.4 && d.intersectionRect.height < innerHeight * 0.45)) return;
+  const id = d.target.id;
+  pengamatGrafik.unobserve(d.target);
+  sudahTerlihat.add(id);
+  menunggu.get(id)?.(!diamkan);
+  menunggu.delete(id);
+}), { threshold: [0, 0.1, 0.2, 0.3, 0.4] });
+
+// Menaikkan grafik.masuk dari 0 ke 1 selama beberapa milidetik, lalu menggambar ulang di setiap bingkai.
+function putarMasuk(grafik, lama) {
+  const mulai = performance.now();
+  const langkah = kini => {
+    grafik.masuk = Math.min(1, Math.max(0, (kini - mulai) / lama));
+    grafik.draw();
+    if (grafik.masuk < 1) requestAnimationFrame(langkah);
+  };
+  langkah(mulai);
+}
+// Mengembalikan batang atau irisan ke ukuran nol, lalu menumbuhkannya. Ukuran akhirnya dihitung lebih dulu.
+function tumbuhkan(grafik) {
+  grafik.update('none');
+  grafik.reset();
+  grafik.update();
+}
+const sedangMasuk = grafik => grafik.masuk !== undefined && grafik.masuk < 1;
+const pelanCepatPelan = t => t * t * (3 - 2 * t); // pelan di awal dan akhir
+const memantul = t => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2; // sedikit melewati ukuran akhir, lalu kembali
+
 // ---------- 1. Peta episentrum (scatter plot bujur dan lintang) ----------
 // Garis pantai digambar sekali ke kanvas cadangan, lalu ditempel ulang di setiap bingkai animasi.
 const dasarPeta = document.createElement('canvas');
@@ -70,6 +108,37 @@ const garisPantai = {
     chart.ctx.drawImage(dasarPeta, 0, 0, chart.width, chart.height);
   },
 };
+// Animasi masuk peta: titik bermunculan dari barat ke timur, masing-masing dengan satu riak.
+const sapuanPeta = {
+  id: 'sapuanPeta',
+  beforeDatasetsDraw(chart) {
+    if (!sedangMasuk(chart)) return true;
+    const { ctx, chartArea } = chart;
+    ctx.save();
+    chart.data.datasets.forEach((d, k) => chart.getDatasetMeta(k).data.forEach(titik => {
+      const giliran = 0.72 * (titik.x - chartArea.left) / chartArea.width;
+      const t = Math.min(1, (chart.masuk - giliran) / 0.28);
+      if (t <= 0) return;
+      const jari = titik.options.radius;
+      ctx.fillStyle = d.backgroundColor;
+      ctx.beginPath();
+      ctx.arc(titik.x, titik.y, jari * memantul(t), 0, 7);
+      ctx.fill();
+      ctx.lineWidth = 0.6;
+      ctx.strokeStyle = '#0b0d38';
+      ctx.stroke();
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = 0.7 * (1 - t);
+      ctx.strokeStyle = KEDALAMAN[k].warna;
+      ctx.beginPath();
+      ctx.arc(titik.x, titik.y, jari * (1 + 3.5 * t), 0, 7);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }));
+    ctx.restore();
+    return false; // Chart.js tidak perlu menggambar titiknya dulu
+  },
+};
 const skalaPeta = c => Math.max(0.55, Math.min(1, c.chart.width / 1100));
 const grafikPeta = new Chart(el('grafikPeta'), {
   type: 'scatter',
@@ -81,7 +150,6 @@ const grafikPeta = new Chart(el('grafikPeta'), {
     })),
   },
   options: {
-    animation: { duration: diamkan ? 0 : 600 },
     layout: { autoPadding: false },
     scales: { x: { display: false, min: 93.5, max: 142.5 }, y: { display: false, min: -12, max: 6.5 } },
     plugins: {
@@ -93,12 +161,49 @@ const grafikPeta = new Chart(el('grafikPeta'), {
       },
     },
   },
-  plugins: [garisPantai],
+  plugins: [garisPantai, sapuanPeta],
 });
 
 // ---------- 2. Tren (line chart) ----------
 const sumbuJumlah = { beginAtZero: true, border: { display: false }, grid: { color: '#23286f' }, ticks: { precision: 0, maxTicksLimit: 6 } };
 const sumbuNama = { border: { display: false }, grid: { display: false }, ticks: { color: KREM_PENUH } };
+// Animasi masuk garis: garis dibuka dari kiri ke kanan, dipimpin satu titik yang menyebut jumlah gempanya.
+const tarikGaris = {
+  id: 'tarikGaris',
+  beforeDatasetsDraw(chart) {
+    if (!sedangMasuk(chart)) return;
+    const { ctx, chartArea: a } = chart;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, a.left + a.width * pelanCepatPelan(chart.masuk), chart.height);
+    ctx.clip();
+  },
+  afterDatasetsDraw(chart) {
+    if (!sedangMasuk(chart)) return;
+    const { ctx, chartArea: a, scales: { y } } = chart;
+    ctx.restore();
+    const x = a.left + a.width * pelanCepatPelan(chart.masuk);
+    const ujung = chart.getDatasetMeta(0).dataset.interpolate({ x }, 'x');
+    if (!ujung || Array.isArray(ujung)) return;
+    ctx.save();
+    ctx.fillStyle = '#ff7a59';
+    ctx.beginPath();
+    ctx.arc(x, ujung.y, 9, 0, 7);
+    ctx.fill();
+    ctx.globalAlpha = 0.35;
+    ctx.beginPath();
+    ctx.arc(x, ujung.y, 15 + 4 * Math.sin(chart.masuk * 50), 0, 7);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.font = '800 20px Anybody, Arial, sans-serif';
+    ctx.fillStyle = KREM_PENUH;
+    // Angka ada di kanan titik. Di dekat tepi layar angkanya ditahan dan dinaikkan.
+    const xAngka = Math.min(x + 20, chart.width - 42);
+    ctx.textAlign = 'left';
+    ctx.fillText(angka(Math.round(y.getValueForPixel(ujung.y))), xAngka, ujung.y - (xAngka < x + 20 ? 26 : 14));
+    ctx.restore();
+  },
+};
 const grafikTren = new Chart(el('grafikTren'), {
   type: 'line',
   data: {
@@ -129,9 +234,13 @@ const grafikTren = new Chart(el('grafikTren'), {
       perbarui();
     },
   },
+  plugins: [tarikGaris],
 });
 
 // ---------- 3. Sebaran jam (polar area chart, seperti jam 24 angka) ----------
+// Animasi masuk: jarum berputar 24 jam, dan irisan setiap jam mekar saat jarum melewatinya.
+const LAMA_PUTARAN = 2000;
+let jamMekar = false;
 const grafikJam = new Chart(el('grafikJam'), {
   type: 'polarArea',
   data: {
@@ -140,6 +249,12 @@ const grafikJam = new Chart(el('grafikJam'), {
   },
   options: {
     layout: { padding: 26 },
+    animation: {
+      animateRotate: false,
+      delay: c => (jamMekar && c.type === 'data' ? c.dataIndex * LAMA_PUTARAN / 24 : 0),
+      easing: () => (jamMekar ? 'easeOutBack' : 'easeOutQuart'),
+    },
+    animations: { colors: { type: 'color', properties: ['backgroundColor', 'borderColor'], duration: 0 } }, // warna tidak ikut memantul
     scales: { r: { beginAtZero: true, ticks: { display: false, maxTicksLimit: 5 }, grid: { color: '#23286f' } } },
     plugins: { tooltip: { callbacks: { label: c => `${angka(c.raw)} gempa` } } },
   },
@@ -153,6 +268,16 @@ const grafikJam = new Chart(el('grafikJam'), {
       ctx.textBaseline = 'middle';
       const j = r.drawingArea + 16;
       [['00', 0, -1], ['06', 1, 0], ['12', 0, 1], ['18', -1, 0]].forEach(([t, x, y]) => ctx.fillText(t, r.xCenter + x * j, r.yCenter + y * j));
+      if (sedangMasuk(r.chart)) { // jarum jam
+        const sudut = r.chart.masuk * 2 * Math.PI;
+        ctx.strokeStyle = '#ff7a59';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(r.xCenter, r.yCenter);
+        ctx.lineTo(r.xCenter + Math.sin(sudut) * r.drawingArea, r.yCenter - Math.cos(sudut) * r.drawingArea);
+        ctx.stroke();
+      }
       ctx.restore();
     },
   }],
@@ -160,16 +285,17 @@ const grafikJam = new Chart(el('grafikJam'), {
 
 // ---------- 4. Wilayah dan kedalaman (stacked bar chart) ----------
 const angkaBatang = {
-  id: 'angkaBatang', // menulis jumlah total di ujung setiap batang
+  id: 'angkaBatang', // jumlah total di ujung batang, ikut menghitung selama batangnya memanjang
   afterDatasetsDraw(chart) {
     const { ctx, scales: { x, y } } = chart;
+    if (!chart.data.labels.length) return; // belum pernah terlihat
     ctx.save();
     ctx.font = '800 18px Anybody, Arial, sans-serif';
     ctx.fillStyle = KREM_PENUH;
     ctx.textBaseline = 'middle';
     urutanWilayah.forEach((w, i) => {
       const ujung = Math.max(x.left, ...chart.data.datasets.map((_, k) => chart.getDatasetMeta(k).data[i]?.x || 0));
-      ctx.fillText(angka(w.n), ujung + 10, y.getPixelForValue(i));
+      ctx.fillText(angka(w.n ? Math.min(w.n, Math.round(x.getValueForPixel(ujung))) : 0), ujung + 10, y.getPixelForValue(i));
     });
     ctx.restore();
   },
@@ -183,7 +309,7 @@ const grafikWilayah = new Chart(el('grafikWilayah'), {
     indexAxis: 'y',
     interaction: { mode: 'index', axis: 'y', intersect: false },
     layout: { padding: { right: 56 } },
-    animation: { delay: c => (c.type === 'data' && c.mode === 'default' && !diamkan ? c.dataIndex * 70 : 0) },
+    animation: { delay: c => (c.type === 'data' && c.mode === 'default' && !diamkan ? c.dataIndex * 110 : 0) },
     scales: { x: { display: false, stacked: true, beginAtZero: true }, y: { ...sumbuNama, stacked: true, ticks: { color: KREM_PENUH, font: { size: 15 } } } },
     plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${angka(c.raw)} gempa` } } },
     onHover: (e, item) => { e.native.target.style.cursor = item.length ? 'pointer' : ''; },
@@ -205,17 +331,19 @@ const KELAS_MAG = [
   { nama: 'M 7,0 ke atas', dari: 7, sampai: 10, warna: '#0b0d38', teks: '#fff4dc' },
 ];
 const totalEnergi = data.reduce((a, g) => a + energi(g.mag), 0);
+// Animasi masuk: kedua batang mulai dengan pembagian yang sama, lalu batang energi berubah ke porsi sebenarnya.
+const PORSI = KELAS_MAG.map(k => {
+  const isi = data.filter(g => g.mag >= k.dari && g.mag < k.sampai);
+  return { jumlah: 100 * isi.length / data.length, energi: 100 * isi.reduce((a, g) => a + energi(g.mag), 0) / totalEnergi };
+});
+let energiTerbuka = false; // angka pada batang energi baru ditulis setelah pembagiannya benar
 const grafikEnergi = new Chart(el('grafikEnergi'), {
   type: 'bar',
   data: {
     labels: ['Jumlah gempa', 'Energi'],
-    datasets: KELAS_MAG.map(k => {
-      const isi = data.filter(g => g.mag >= k.dari && g.mag < k.sampai);
-      return {
-        label: k.nama, backgroundColor: k.warna, borderColor: '#ff7a59', borderWidth: { right: 2 }, barPercentage: 0.86, categoryPercentage: 0.92,
-        data: [100 * isi.length / data.length, 100 * isi.reduce((a, g) => a + energi(g.mag), 0) / totalEnergi],
-      };
-    }),
+    datasets: KELAS_MAG.map(k => ({
+      label: k.nama, backgroundColor: k.warna, borderColor: '#ff7a59', borderWidth: { right: 2 }, barPercentage: 0.86, categoryPercentage: 0.92, data: [],
+    })),
   },
   options: {
     indexAxis: 'y',
@@ -237,13 +365,24 @@ const grafikEnergi = new Chart(el('grafikEnergi'), {
       ctx.font = `800 ${chart.width < 500 ? 17 : 26}px Anybody, Arial, sans-serif`;
       ctx.textBaseline = 'middle';
       chart.data.datasets.forEach((d, k) => chart.getDatasetMeta(k).data.forEach((b, i) => {
+        if (i === 1 && !energiTerbuka) return;
         if (b.x - b.base < ctx.measureText('00,0%').width + 16) return;
         ctx.fillStyle = KELAS_MAG[k].teks;
-        ctx.fillText(angka(d.data[i], 1) + '%', b.base + 9, b.y);
+        ctx.fillText(angka((b.x - b.base) / chart.scales.x.width * 100, 1) + '%', b.base + 9, b.y);
       }));
       ctx.restore();
     },
   }],
+});
+
+tampilkan('grafikEnergi', pertama => {
+  const isi = energiBenar => {
+    grafikEnergi.data.datasets.forEach((d, k) => { d.data = [PORSI[k].jumlah, energiBenar ? PORSI[k].energi : PORSI[k].jumlah]; });
+    energiTerbuka = energiBenar;
+    if (energiBenar) grafikEnergi.update(); else tumbuhkan(grafikEnergi);
+  };
+  isi(!pertama);
+  if (pertama) setTimeout(isi, 1700, true);
 });
 
 // ---------- Angka ringkasan dengan animasi count-up ----------
@@ -264,7 +403,6 @@ function hitungNaik(id, tujuan, tulis) {
 }
 
 // ---------- Membaca filter lalu memperbarui semua tampilan ----------
-let sudahMuncul = false;
 function perbarui() {
   const wilayah = el('wilayah').value;
   const tahun = Number(el('tahun').value);
@@ -276,18 +414,22 @@ function perbarui() {
   const n = terpilih.length;
 
   // Peta
-  grafikPeta.data.datasets.forEach((d, i) => { d.data = terpilih.filter(g => g.kelas === i); });
-  grafikPeta.update(sudahMuncul ? 'none' : undefined); // animasi masuk hanya saat halaman dibuka
-  sudahMuncul = true;
+  tampilkan('grafikPeta', pertama => {
+    grafikPeta.data.datasets.forEach((d, i) => { d.data = terpilih.filter(g => g.kelas === i); });
+    grafikPeta.update('none');
+    if (pertama) putarMasuk(grafikPeta, 2800);
+  });
 
   // Angka ringkasan
   const besar = terpilih.filter(g => g.mag >= 6).length;
   const perKelas = KEDALAMAN.map((_, i) => terpilih.filter(g => g.kelas === i).length);
   const terkuat = [...terpilih].sort((a, b) => b.mag - a.mag || b.waktu.localeCompare(a.waktu));
-  hitungNaik('kpiJumlah', n, v => angka(Math.round(v)));
-  hitungNaik('kpiBesar', besar, v => angka(Math.round(v)));
-  hitungNaik('kpiDangkal', n ? 100 * perKelas[0] / n : 0, v => angka(v, 1) + '%');
-  hitungNaik('kpiKuat', n ? terkuat[0].mag : 0, v => (n ? 'M ' + angka(v, 1) : 'Tidak ada'));
+  tampilkan('ringkasan', () => {
+    hitungNaik('kpiJumlah', n, v => angka(Math.round(v)));
+    hitungNaik('kpiBesar', besar, v => angka(Math.round(v)));
+    hitungNaik('kpiDangkal', n ? 100 * perKelas[0] / n : 0, v => angka(v, 1) + '%');
+    hitungNaik('kpiKuat', n ? terkuat[0].mag : 0, v => (n ? 'M ' + angka(v, 1) : 'Tidak ada'));
+  });
   el('ketJumlah').textContent = tahun ? `rata-rata ${angka(n / 12, 1)} per bulan` : `rata-rata ${angka(n / 10, 1)} per tahun`;
   el('ketBesar').textContent = `${persen(besar, n)} dari gempa terpilih`;
   el('ketDangkal').textContent = `${angka(perKelas[0])} gempa di bawah 70 km`;
@@ -298,9 +440,12 @@ function perbarui() {
   const deret = label.map((t, i) => (tahun
     ? terpilih.filter(g => g.bulan === i).length
     : terpilih.filter(g => g.tahun === t).length));
-  grafikTren.data.labels = label;
-  grafikTren.data.datasets[0].data = deret;
-  grafikTren.update();
+  tampilkan('grafikTren', pertama => {
+    grafikTren.data.labels = label;
+    grafikTren.data.datasets[0].data = deret;
+    grafikTren.update(pertama ? 'none' : undefined);
+    if (pertama) putarMasuk(grafikTren, 2400);
+  });
   const puncak = Math.max(...deret);
   const saatPuncak = label.filter((_, i) => deret[i] === puncak);
   el('judulTren').textContent = tahun ? `Jumlah gempa per bulan, ${tahun}` : 'Jumlah gempa per tahun';
@@ -311,9 +456,14 @@ function perbarui() {
   // Jam kejadian
   const perJam = Array(24).fill(0);
   terpilih.forEach(g => perJam[Number(g.waktu.slice(11, 13))]++);
-  grafikJam.data.datasets[0].data = perJam;
-  grafikJam.data.datasets[0].backgroundColor = perJam.map((_, i) => (i >= 6 && i < 18 ? '#8f9bff' : '#4a5cff'));
-  grafikJam.update();
+  tampilkan('grafikJam', pertama => {
+    grafikJam.data.datasets[0].data = perJam;
+    grafikJam.data.datasets[0].backgroundColor = perJam.map((_, i) => (i >= 6 && i < 18 ? '#8f9bff' : '#4a5cff'));
+    jamMekar = pertama;
+    if (pertama) tumbuhkan(grafikJam); else grafikJam.update();
+    jamMekar = false;
+    if (pertama) putarMasuk(grafikJam, LAMA_PUTARAN);
+  });
   const siang = perJam.slice(6, 18).reduce((a, b) => a + b, 0);
   el('ketJam').textContent = n
     ? `Pukul 06.00–17.59 ada ${angka(siang)} gempa (biru muda), sisanya ${angka(n - siang)} pada malam sampai dini hari.`
@@ -325,21 +475,26 @@ function perbarui() {
     return { nama, i, n: isi.length, kelas: KEDALAMAN.map((_, k) => isi.filter(g => g.kelas === k).length) };
   }).sort((a, b) => b.n - a.n);
   const total = urutanWilayah.reduce((a, w) => a + w.n, 0);
-  grafikWilayah.data.labels = urutanWilayah.map(w => (innerWidth < 821 && w.nama.includes('&') ? ['Bali & Nusa', 'Tenggara'] : w.nama));
-  grafikWilayah.data.datasets.forEach((d, k) => {
-    d.data = urutanWilayah.map(w => w.kelas[k]);
-    d.backgroundColor = urutanWilayah.map(w => KEDALAMAN[k].warna + (wilayah === '' || w.i === Number(wilayah) ? '' : '40'));
+  tampilkan('grafikWilayah', pertama => {
+    grafikWilayah.data.labels = urutanWilayah.map(w => (innerWidth < 821 && w.nama.includes('&') ? ['Bali & Nusa', 'Tenggara'] : w.nama));
+    grafikWilayah.data.datasets.forEach((d, k) => {
+      d.data = urutanWilayah.map(w => w.kelas[k]);
+      d.backgroundColor = urutanWilayah.map(w => KEDALAMAN[k].warna + (wilayah === '' || w.i === Number(wilayah) ? '' : '40'));
+    });
+    if (pertama) tumbuhkan(grafikWilayah); else grafikWilayah.update();
   });
-  grafikWilayah.update();
   const sorot = urutanWilayah.find(w => String(w.i) === wilayah) ?? urutanWilayah[0];
   el('ketWilayah').textContent = total
     ? `${sorot.nama} mencatat ${angka(sorot.n)} dari ${angka(total)} gempa (${persen(sorot.n, total)}). Klik batang untuk memilih wilayah.`
     : 'Tidak ada gempa yang cocok dengan filter ini.';
 
   // Tabel
-  el('tabel').innerHTML = terkuat.slice(0, 10).map(g => `<tr>
+  el('tabel').innerHTML = terkuat.slice(0, 10).map((g, i) => `<tr style="--i:${i}">
     <td><span class="mag"><b>${angka(g.mag, 1)}</b><i class="${KEDALAMAN[g.kelas].nama.toLowerCase()}" style="--p:${(g.mag - 4.5) * 32}"></i></span></td>
     <td>${g.lokasi}<span class="tgl"><br>${tanggal(g)}</span></td><td>${tanggal(g)}, ${g.waktu.slice(11)}</td><td class="n">${angka(g.km, 1)} km</td></tr>`).join('');
+  tampilkan('tabel', pertama => {
+    el('tabel').className = pertama ? 'masuk' : ''; // baris masuk bergantian, lihat style.css
+  });
 }
 
 // ---------- Kontrol ----------
@@ -366,10 +521,9 @@ el('putar').onclick = () => {
 el('filter').onchange = () => { berhenti(); perbarui(); };
 el('filter').onreset = () => setTimeout(() => { berhenti(); perbarui(); });
 
-// Grafik baru digambar saat bagiannya terlihat, supaya animasi masuknya tidak terlewat.
+// Data disiapkan sekarang, tetapi setiap grafik baru digambar saat pertama kali terlihat di layar.
+if (!diamkan) el('tabel').className = 'belum';
 document.fonts.ready.then(() => {
-  const pengamat = new IntersectionObserver(daftar => {
-    if (daftar.some(d => d.isIntersecting)) { pengamat.disconnect(); perbarui(); }
-  }, { rootMargin: '0px 0px -25% 0px' });
-  pengamat.observe(el('jelajah'));
+  perbarui();
+  ['grafikEnergi', 'ringkasan', 'grafikPeta', 'grafikTren', 'grafikJam', 'grafikWilayah', 'tabel'].forEach(id => pengamatGrafik.observe(el(id)));
 });
