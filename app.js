@@ -1,4 +1,5 @@
-// Dashboard Lindu. Data: GEMPA dan WILAYAH (data.js), garis pantai: PETA (peta.js).
+// Bagian "Jelajahi sendiri datanya": filter dan grafik Chart.js, ditambah fungsi bantu yang dipakai semua adegan.
+// Data: GEMPA dan WILAYAH (data.js), garis pantai: PETA (peta.js).
 
 const el = id => document.getElementById(id);
 const angka = (n, desimal = 0) => n.toLocaleString('id-ID', { minimumFractionDigits: desimal, maximumFractionDigits: desimal });
@@ -6,9 +7,9 @@ const persen = (a, b) => (b ? angka(100 * a / b, 1) : '0') + '%';
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const TAHUN = Array.from({ length: 10 }, (_, i) => 2016 + i);
 const KEDALAMAN = [
-  { nama: 'Dangkal', warna: '#f0653f' },
-  { nama: 'Menengah', warna: '#e3ab2f' },
-  { nama: 'Dalam', warna: '#4a97d6' },
+  { nama: 'Dangkal', warna: '#ff7a59' },
+  { nama: 'Menengah', warna: '#ffd84a' },
+  { nama: 'Dalam', warna: '#6ff0d6' },
 ];
 const diamkan = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -21,16 +22,27 @@ const data = GEMPA.map(([waktu, mag, km, wilayah, lintang, bujur, lokasi]) => ({
   x: bujur, y: lintang,
 }));
 const tanggal = g => `${Number(g.waktu.slice(8, 10))} ${BULAN[g.bulan]} ${g.tahun}`;
+const KREM_PENUH = '#fff4dc';
+
+// Menaruh label data di dekat titik (x, y) tanpa keluar dari lebar wadahnya.
+function letakkanTip(tip, x, y, g, lebarWadah) {
+  tip.hidden = false;
+  tip.innerHTML = `<b>Magnitudo ${angka(g.mag, 1)}</b>${g.lokasi}<br>${tanggal(g)}, ${g.waktu.slice(11)} WIB<br>Kedalaman ${angka(g.km, 1)} km`;
+  const kiri = Math.min(Math.max(4, x + 16), lebarWadah - tip.offsetWidth - 4);
+  const atas = y - tip.offsetHeight - 14 < 0 ? y + 18 : y - tip.offsetHeight - 14;
+  tip.style.transform = `translate(${kiri}px, ${atas}px)`;
+}
 
 // ---------- Pengaturan umum Chart.js ----------
-Chart.defaults.font.family = 'Archivo, "Segoe UI", Arial, sans-serif';
-Chart.defaults.font.size = 13;
-Chart.defaults.color = '#566874';
+Chart.defaults.font.family = '"Schibsted Grotesk", "Segoe UI", Arial, sans-serif';
+Chart.defaults.font.size = 14;
+Chart.defaults.color = '#b9bff2';
 Chart.defaults.maintainAspectRatio = false;
 Chart.defaults.animation.duration = diamkan ? 0 : 900;
 Chart.defaults.plugins.legend.display = false;
 Chart.defaults.plugins.tooltip.padding = 10;
 Chart.defaults.plugins.tooltip.displayColors = false;
+Object.assign(Chart.defaults.plugins.tooltip, { backgroundColor: KREM_PENUH, titleColor: '#0b0d38', bodyColor: '#0b0d38', cornerRadius: 0 });
 
 // ---------- 1. Peta episentrum (scatter plot bujur dan lintang) ----------
 // Garis pantai digambar sekali ke kanvas cadangan, lalu ditempel ulang di setiap bingkai animasi.
@@ -42,7 +54,7 @@ function gambarDasar(chart) {
   dasarPeta.height = canvas.height;
   const ctx = dasarPeta.getContext('2d');
   ctx.scale(chart.currentDevicePixelRatio, chart.currentDevicePixelRatio);
-  for (const [kelompok, warna] of [['tetangga', '#182c39'], ['indonesia', '#34505f']]) {
+  for (const [kelompok, warna] of [['tetangga', '#121548'], ['indonesia', '#2b36b8']]) {
     ctx.fillStyle = warna;
     for (const garis of PETA[kelompok]) {
       ctx.beginPath();
@@ -63,7 +75,7 @@ const grafikPeta = new Chart(el('grafikPeta'), {
   type: 'scatter',
   data: {
     datasets: KEDALAMAN.map(k => ({
-      label: k.nama, data: [], backgroundColor: k.warna + '99', borderColor: k.warna, borderWidth: 0.5,
+      label: k.nama, data: [], backgroundColor: k.warna + 'a6', borderColor: '#0b0d38', borderWidth: 0.6,
       pointRadius: c => (c.raw ? (2 + (c.raw.mag - 5) * 5) * skalaPeta(c) : 0),
       pointHoverRadius: c => (c.raw ? (5 + (c.raw.mag - 5) * 5) * skalaPeta(c) : 0),
     })),
@@ -85,44 +97,95 @@ const grafikPeta = new Chart(el('grafikPeta'), {
 });
 
 // ---------- 2. Tren (line chart) ----------
-const sumbuJumlah = { beginAtZero: true, border: { display: false }, grid: { color: '#e6ebee' }, ticks: { precision: 0 } };
-const sumbuNama = { border: { display: false }, grid: { display: false } };
+const sumbuJumlah = { beginAtZero: true, border: { display: false }, grid: { color: '#23286f' }, ticks: { precision: 0, maxTicksLimit: 6 } };
+const sumbuNama = { border: { display: false }, grid: { display: false }, ticks: { color: KREM_PENUH } };
 const grafikTren = new Chart(el('grafikTren'), {
   type: 'line',
-  data: { labels: [], datasets: [{ data: [], borderColor: '#16242e', backgroundColor: '#16242e', borderWidth: 2.5, pointRadius: 4, pointHoverRadius: 7 }] },
+  data: {
+    labels: [],
+    datasets: [{
+      data: [], borderColor: KREM_PENUH, borderWidth: 3, tension: 0.35, cubicInterpolationMode: 'monotone',
+      pointBackgroundColor: KREM_PENUH, pointRadius: 5, pointHoverRadius: 9, fill: true,
+      backgroundColor: c => { // warna memudar ke bawah
+        const { ctx, chartArea } = c.chart;
+        if (!chartArea) return 'transparent';
+        const g = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+        g.addColorStop(0, '#4a5cff99');
+        g.addColorStop(1, '#4a5cff00');
+        return g;
+      },
+    }],
+  },
   options: {
     interaction: { mode: 'index', intersect: false },
     scales: { x: sumbuNama, y: sumbuJumlah },
     plugins: { tooltip: { callbacks: { label: c => `${angka(c.raw)} gempa` } } },
+    onHover: (e, item) => { e.native.target.style.cursor = item.length && !el('tahun').value ? 'pointer' : ''; },
+    // Klik satu tahun untuk melihat bulannya.
+    onClick: (_, item) => {
+      if (!item.length || el('tahun').value) return;
+      berhenti();
+      el('tahun').value = TAHUN[item[0].index];
+      perbarui();
+    },
   },
 });
 
-// ---------- 3. Perbandingan wilayah (bar chart) ----------
+// ---------- 3. Sebaran jam (polar area chart, seperti jam 24 angka) ----------
+const grafikJam = new Chart(el('grafikJam'), {
+  type: 'polarArea',
+  data: {
+    labels: Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}.00–${String(i).padStart(2, '0')}.59 WIB`),
+    datasets: [{ data: Array(24).fill(0), backgroundColor: [], borderColor: '#0b0d38', borderWidth: 2, hoverBackgroundColor: KREM_PENUH }],
+  },
+  options: {
+    layout: { padding: 26 },
+    scales: { r: { beginAtZero: true, ticks: { display: false, maxTicksLimit: 5 }, grid: { color: '#23286f' } } },
+    plugins: { tooltip: { callbacks: { label: c => `${angka(c.raw)} gempa` } } },
+  },
+  plugins: [{
+    id: 'angkaJam', // angka 00, 06, 12, 18 di tepi lingkaran
+    afterDraw({ ctx, scales: { r } }) {
+      ctx.save();
+      ctx.font = '600 15px "Schibsted Grotesk", Arial';
+      ctx.fillStyle = KREM_PENUH;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const j = r.drawingArea + 16;
+      [['00', 0, -1], ['06', 1, 0], ['12', 0, 1], ['18', -1, 0]].forEach(([t, x, y]) => ctx.fillText(t, r.xCenter + x * j, r.yCenter + y * j));
+      ctx.restore();
+    },
+  }],
+});
+
+// ---------- 4. Wilayah dan kedalaman (stacked bar chart) ----------
 const angkaBatang = {
-  id: 'angkaBatang',
+  id: 'angkaBatang', // menulis jumlah total di ujung setiap batang
   afterDatasetsDraw(chart) {
-    const { ctx } = chart;
+    const { ctx, scales: { x, y } } = chart;
     ctx.save();
-    ctx.font = '600 14px Archivo, Arial, sans-serif';
-    ctx.fillStyle = '#16242e';
+    ctx.font = '800 18px Anybody, Arial, sans-serif';
+    ctx.fillStyle = KREM_PENUH;
     ctx.textBaseline = 'middle';
-    const { x, y } = chart.scales;
-    chart.getDatasetMeta(0).data.forEach((batang, i) => {
-      const ujung = Math.max(x.left, batang.x || 0); // saat animasi baru mulai, ujung batang belum terbentuk
-      ctx.fillText(angka(chart.data.datasets[0].data[i]), ujung + 8, y.getPixelForValue(i));
+    urutanWilayah.forEach((w, i) => {
+      const ujung = Math.max(x.left, ...chart.data.datasets.map((_, k) => chart.getDatasetMeta(k).data[i]?.x || 0));
+      ctx.fillText(angka(w.n), ujung + 10, y.getPixelForValue(i));
     });
     ctx.restore();
   },
 };
+let urutanWilayah = [];
 const grafikWilayah = new Chart(el('grafikWilayah'), {
   type: 'bar',
   plugins: [angkaBatang],
-  data: { labels: [], datasets: [{ data: [], backgroundColor: [], borderRadius: 3, barPercentage: 0.75 }] },
+  data: { labels: [], datasets: KEDALAMAN.map(k => ({ label: k.nama, data: [], backgroundColor: [], borderColor: '#0b0d38', borderWidth: { right: 2 }, barPercentage: 0.72 })) },
   options: {
     indexAxis: 'y',
-    layout: { padding: { right: 44 } },
-    scales: { x: { display: false, beginAtZero: true }, y: sumbuNama },
-    plugins: { tooltip: { callbacks: { label: c => `${angka(c.raw)} gempa` } } },
+    interaction: { mode: 'index', axis: 'y', intersect: false },
+    layout: { padding: { right: 56 } },
+    animation: { delay: c => (c.type === 'data' && c.mode === 'default' && !diamkan ? c.dataIndex * 70 : 0) },
+    scales: { x: { display: false, stacked: true, beginAtZero: true }, y: { ...sumbuNama, stacked: true, ticks: { color: KREM_PENUH, font: { size: 15 } } } },
+    plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${angka(c.raw)} gempa` } } },
     onHover: (e, item) => { e.native.target.style.cursor = item.length ? 'pointer' : ''; },
     // Klik batang untuk memilih wilayah, klik lagi untuk membatalkan.
     onClick: (_, item) => {
@@ -133,19 +196,54 @@ const grafikWilayah = new Chart(el('grafikWilayah'), {
     },
   },
 });
-let urutanWilayah = [];
 
-// ---------- 4. Proporsi kedalaman (doughnut chart) ----------
-const grafikKedalaman = new Chart(el('grafikKedalaman'), {
-  type: 'doughnut',
-  data: { labels: KEDALAMAN.map(k => k.nama), datasets: [{ data: [], backgroundColor: KEDALAMAN.map(k => k.warna), borderWidth: 2 }] },
+// ---------- 5. Porsi jumlah dan porsi energi (100% stacked bar chart), tidak ikut filter ----------
+const energi = mag => 10 ** (4.8 + 1.5 * mag); // joule, rumus Gutenberg-Richter
+const KELAS_MAG = [
+  { nama: 'M 5,0–5,9', dari: 5, sampai: 6, warna: '#fff4dc', teks: '#0b0d38' },
+  { nama: 'M 6,0–6,9', dari: 6, sampai: 7, warna: '#8f2a6b', teks: '#fff4dc' },
+  { nama: 'M 7,0 ke atas', dari: 7, sampai: 10, warna: '#0b0d38', teks: '#fff4dc' },
+];
+const totalEnergi = data.reduce((a, g) => a + energi(g.mag), 0);
+const grafikEnergi = new Chart(el('grafikEnergi'), {
+  type: 'bar',
+  data: {
+    labels: ['Jumlah gempa', 'Energi'],
+    datasets: KELAS_MAG.map(k => {
+      const isi = data.filter(g => g.mag >= k.dari && g.mag < k.sampai);
+      return {
+        label: k.nama, backgroundColor: k.warna, borderColor: '#ff7a59', borderWidth: { right: 2 }, barPercentage: 0.86, categoryPercentage: 0.92,
+        data: [100 * isi.length / data.length, 100 * isi.reduce((a, g) => a + energi(g.mag), 0) / totalEnergi],
+      };
+    }),
+  },
   options: {
-    cutout: '58%',
+    indexAxis: 'y',
+    animation: { duration: diamkan ? 0 : 1400 },
+    scales: {
+      x: { display: false, stacked: true, max: 100 },
+      y: { stacked: true, border: { display: false }, grid: { display: false }, ticks: { color: '#0b0d38', font: { size: 16, weight: 600 } } },
+    },
     plugins: {
-      legend: { display: true, position: 'bottom', labels: { usePointStyle: true, pointStyle: 'circle', boxHeight: 8, padding: 18, font: { size: 14 } } },
-      tooltip: { callbacks: { label: c => `${angka(c.raw)} gempa (${persen(c.raw, c.dataset.data.reduce((a, b) => a + b, 0))})` } },
+      legend: { display: true, position: 'bottom', align: 'start', labels: { color: '#0b0d38', boxWidth: 14, boxHeight: 14, padding: 18, font: { size: 15 } } },
+      tooltip: { callbacks: { label: c => `${c.dataset.label}: ${angka(c.raw, 1)}%` } },
     },
   },
+  plugins: [{
+    id: 'angkaPorsi', // persentase ditulis di dalam potongan yang cukup lebar
+    afterDatasetsDraw(chart) {
+      const { ctx } = chart;
+      ctx.save();
+      ctx.font = `800 ${chart.width < 500 ? 17 : 26}px Anybody, Arial, sans-serif`;
+      ctx.textBaseline = 'middle';
+      chart.data.datasets.forEach((d, k) => chart.getDatasetMeta(k).data.forEach((b, i) => {
+        if (b.x - b.base < ctx.measureText('00,0%').width + 16) return;
+        ctx.fillStyle = KELAS_MAG[k].teks;
+        ctx.fillText(angka(d.data[i], 1) + '%', b.base + 9, b.y);
+      }));
+      ctx.restore();
+    },
+  }],
 });
 
 // ---------- Angka ringkasan dengan animasi count-up ----------
@@ -207,32 +305,41 @@ function perbarui() {
   const saatPuncak = label.filter((_, i) => deret[i] === puncak);
   el('judulTren').textContent = tahun ? `Jumlah gempa per bulan, ${tahun}` : 'Jumlah gempa per tahun';
   el('ketTren').textContent = n
-    ? `Terbanyak pada ${saatPuncak.join(', ')}: ${angka(puncak)} gempa.`
+    ? `Terbanyak pada ${saatPuncak.join(', ')}: ${angka(puncak)} gempa.${tahun ? '' : ' Klik satu tahun untuk melihat bulannya.'}`
     : 'Tidak ada gempa yang cocok dengan filter ini.';
 
-  // Wilayah: selalu menampilkan semua, wilayah terpilih diberi warna
-  urutanWilayah = WILAYAH.map((nama, i) => ({ nama, i, n: dasar.filter(g => g.wilayah === i && cocokTahun(g)).length }))
-    .sort((a, b) => b.n - a.n);
+  // Jam kejadian
+  const perJam = Array(24).fill(0);
+  terpilih.forEach(g => perJam[Number(g.waktu.slice(11, 13))]++);
+  grafikJam.data.datasets[0].data = perJam;
+  grafikJam.data.datasets[0].backgroundColor = perJam.map((_, i) => (i >= 6 && i < 18 ? '#8f9bff' : '#4a5cff'));
+  grafikJam.update();
+  const siang = perJam.slice(6, 18).reduce((a, b) => a + b, 0);
+  el('ketJam').textContent = n
+    ? `Pukul 06.00–17.59 ada ${angka(siang)} gempa (biru muda), sisanya ${angka(n - siang)} pada malam sampai dini hari.`
+    : 'Tidak ada gempa yang cocok dengan filter ini.';
+
+  // Wilayah: selalu menampilkan semua, wilayah yang tidak dipilih dibuat redup
+  urutanWilayah = WILAYAH.map((nama, i) => {
+    const isi = dasar.filter(g => g.wilayah === i && cocokTahun(g));
+    return { nama, i, n: isi.length, kelas: KEDALAMAN.map((_, k) => isi.filter(g => g.kelas === k).length) };
+  }).sort((a, b) => b.n - a.n);
   const total = urutanWilayah.reduce((a, w) => a + w.n, 0);
-  grafikWilayah.data.labels = urutanWilayah.map(w => w.nama);
-  grafikWilayah.data.datasets[0].data = urutanWilayah.map(w => w.n);
-  grafikWilayah.data.datasets[0].backgroundColor = urutanWilayah.map(w => (wilayah === '' || w.i === Number(wilayah) ? '#2f5566' : '#c6d1d7'));
+  grafikWilayah.data.labels = urutanWilayah.map(w => (innerWidth < 821 && w.nama.includes('&') ? ['Bali & Nusa', 'Tenggara'] : w.nama));
+  grafikWilayah.data.datasets.forEach((d, k) => {
+    d.data = urutanWilayah.map(w => w.kelas[k]);
+    d.backgroundColor = urutanWilayah.map(w => KEDALAMAN[k].warna + (wilayah === '' || w.i === Number(wilayah) ? '' : '40'));
+  });
   grafikWilayah.update();
   const sorot = urutanWilayah.find(w => String(w.i) === wilayah) ?? urutanWilayah[0];
   el('ketWilayah').textContent = total
     ? `${sorot.nama} mencatat ${angka(sorot.n)} dari ${angka(total)} gempa (${persen(sorot.n, total)}). Klik batang untuk memilih wilayah.`
     : 'Tidak ada gempa yang cocok dengan filter ini.';
 
-  // Kedalaman
-  grafikKedalaman.data.datasets[0].data = perKelas;
-  grafikKedalaman.update();
-  el('ketKedalaman').textContent = n
-    ? KEDALAMAN.map((k, i) => `${k.nama} ${persen(perKelas[i], n)}`).join(', ') + '.'
-    : 'Tidak ada gempa yang cocok dengan filter ini.';
-
   // Tabel
-  el('tabel').innerHTML = terkuat.slice(0, 10).map(g => `<tr><td>${tanggal(g)}, ${g.waktu.slice(11)}</td><td>${g.lokasi}</td>
-    <td>${WILAYAH[g.wilayah]}</td><td class="n">${angka(g.mag, 1)}</td><td class="n">${angka(g.km, 1)} km</td></tr>`).join('');
+  el('tabel').innerHTML = terkuat.slice(0, 10).map(g => `<tr>
+    <td><span class="mag"><b>${angka(g.mag, 1)}</b><i class="${KEDALAMAN[g.kelas].nama.toLowerCase()}" style="--p:${(g.mag - 4.5) * 32}"></i></span></td>
+    <td>${g.lokasi}<span class="tgl"><br>${tanggal(g)}</span></td><td>${tanggal(g)}, ${g.waktu.slice(11)}</td><td class="n">${angka(g.km, 1)} km</td></tr>`).join('');
 }
 
 // ---------- Kontrol ----------
@@ -259,4 +366,10 @@ el('putar').onclick = () => {
 el('filter').onchange = () => { berhenti(); perbarui(); };
 el('filter').onreset = () => setTimeout(() => { berhenti(); perbarui(); });
 
-document.fonts.ready.then(perbarui);
+// Grafik baru digambar saat bagiannya terlihat, supaya animasi masuknya tidak terlewat.
+document.fonts.ready.then(() => {
+  const pengamat = new IntersectionObserver(daftar => {
+    if (daftar.some(d => d.isIntersecting)) { pengamat.disconnect(); perbarui(); }
+  }, { rootMargin: '0px 0px -25% 0px' });
+  pengamat.observe(el('jelajah'));
+});

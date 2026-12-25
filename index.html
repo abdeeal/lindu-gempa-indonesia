@@ -4,83 +4,176 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lindu: Gempa Indonesia 2016–2025</title>
-<meta name="description" content="Dashboard interaktif gempa bumi Indonesia bermagnitudo 5,0 ke atas, 2016–2025, dari katalog USGS.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23f0653f'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="description" content="Sepuluh tahun gempa bumi Indonesia bermagnitudo 5,0 ke atas, diputar ulang dari katalog USGS.">
+<meta name="theme-color" content="#1f2fd0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231f2fd0'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23fff4dc' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23ff7a59'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,100..900&family=Schibsted+Grotesk:wght@400..700&display=swap">
 <link rel="stylesheet" href="style.css">
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js" integrity="sha384-QNblkbyxBIEDBeWMlGbRmPym07awAt0w3j/IL6gBfgQ85NJYarUUYonyyUpT8zPS" crossorigin="anonymous"></script>
 <script defer src="data.js"></script>
 <script defer src="peta.js"></script>
 <script defer src="app.js"></script>
+<script defer src="adegan.js"></script>
+<script defer src="cerita.js"></script>
 </head>
 <body>
-<header class="gelap">
-  <div class="isi">
-    <div class="judul">
-      <h1>Lindu</h1>
-      <p>Gempa bumi Indonesia bermagnitudo 5,0 ke atas, 2016–2025. <em>Lindu</em> berarti gempa dalam bahasa Jawa.</p>
+
+<!-- Adegan 1 dan 2: peta yang diputar ulang, lalu dimiringkan dan diselami. Digambar oleh adegan.js -->
+<section class="panggung" id="panggung">
+  <div class="layar">
+    <canvas id="kanvasPanggung" role="img" aria-label="Peta Indonesia dengan 1.747 gempa yang muncul berurutan dari 2016 sampai 2025"></canvas>
+
+    <div class="pembuka" id="pembuka">
+      <nav><a href="#kedalaman">Kedalaman</a><a href="#rekaman">Rekaman</a><a href="#energi">Energi</a><a href="#jelajah">Jelajahi data</a></nav>
+      <h1 id="judul" aria-label="Lindu"><span>L</span><span>I</span><span>N</span><span>D</span><span>U</span></h1>
+      <p class="pengantar"><em>Lindu</em> berarti gempa dalam bahasa Jawa. Ini semua gempa bermagnitudo 5,0 ke atas di Indonesia selama sepuluh tahun, diputar ulang dalam satu menit.</p>
+      <div class="pemutar">
+        <p class="kini"><b id="tanggalKini">1 Jan 2016</b> <span id="jumlahKini">0 gempa</span></p>
+        <div class="tombol">
+          <button type="button" id="mainkan">Jeda</button>
+          <button type="button" id="suara" aria-pressed="false">Nyalakan suara</button>
+        </div>
+        <div class="waktu">
+          <canvas id="garisWaktu" aria-hidden="true"></canvas>
+          <input type="range" id="geser" min="0" max="3653" value="0" aria-label="Geser waktu, 2016 sampai 2025">
+        </div>
+      </div>
     </div>
 
-    <form class="filter" id="filter">
-      <label>Wilayah <select id="wilayah"><option value="">Seluruh Indonesia</option></select></label>
-      <label>Tahun <select id="tahun"><option value="">2016–2025</option></select></label>
-      <label>Magnitudo <select id="magnitudo">
-        <option value="5">5,0 ke atas</option><option value="5.5">5,5 ke atas</option>
-        <option value="6">6,0 ke atas</option><option value="7">7,0 ke atas</option></select></label>
-      <button type="button" id="putar">Putar per tahun</button>
-      <button type="reset" class="polos">Atur ulang</button>
-    </form>
+    <p class="cap" id="cap" aria-hidden="true"></p>
 
-    <figure class="peta">
-      <div class="kanvas"><canvas id="grafikPeta" role="img" aria-label="Peta episentrum gempa di Indonesia"></canvas></div>
-      <figcaption>
-        <span class="k dangkal">Dangkal, di bawah 70 km</span>
-        <span class="k menengah">Menengah, 70–300 km</span>
-        <span class="k dalam">Dalam, di atas 300 km</span>
-        <span>Lingkaran makin besar, magnitudo makin tinggi</span>
-      </figcaption>
-    </figure>
+    <div class="babak" data-dari=".09" data-sampai=".21">
+      <h2>Peta hanya memperlihatkan permukaannya</h2>
+      <p>Setiap titik sekarang turun ke kedalaman tempat gempanya bermula, dengan skala yang sama seperti petanya.</p>
+    </div>
+    <div class="babak" data-dari=".23" data-sampai=".385">
+      <h2>Hampir delapan dari sepuluh terjadi dekat permukaan</h2>
+      <p><i class="titik dangkal"></i>1.366 gempa (78,2%) lebih dangkal dari 70 km. Getarannya menempuh jarak pendek sebelum sampai ke permukaan.</p>
+    </div>
+    <div class="babak" data-dari=".405" data-sampai=".545">
+      <h2>Di bawahnya mulai sepi</h2>
+      <p><i class="titik menengah"></i>328 gempa (18,8%) berada di kedalaman 70 sampai 300 km, hampir separuhnya di wilayah Maluku.</p>
+    </div>
+    <div class="babak" data-dari=".565" data-sampai=".735">
+      <h2>Yang terdalam: 652,5 km</h2>
+      <p><i class="titik dalam"></i>Hanya 53 gempa (3%) lebih dalam dari 300 km. Rekornya terjadi pada 23 April 2018 di tenggara Katabu, Sulawesi Tenggara.</p>
+    </div>
+    <div class="babak" data-dari=".84" data-sampai="1.1">
+      <h2>Titik-titik ini membentuk lempeng yang menukik</h2>
+      <p>Ini irisan dari Jawa sampai Flores, dilihat dari samping. Lempeng Indo-Australia masuk dari selatan dan tenggelam ke utara. Gempanya ikut makin dalam.</p>
+    </div>
 
-    <dl class="angka">
-      <div><dt>Jumlah gempa</dt><dd id="kpiJumlah">0</dd><dd class="ket" id="ketJumlah"></dd></div>
-      <div><dt>Magnitudo 6,0 ke atas</dt><dd id="kpiBesar">0</dd><dd class="ket" id="ketBesar"></dd></div>
-      <div><dt>Gempa dangkal</dt><dd id="kpiDangkal">0</dd><dd class="ket" id="ketDangkal"></dd></div>
-      <div><dt>Gempa terkuat</dt><dd id="kpiKuat">0</dd><dd class="ket" id="ketKuat"></dd></div>
-    </dl>
+    <div class="selam" id="selam" aria-hidden="true">
+      <b id="kmKini">0</b><span>km di bawah permukaan</span>
+      <span id="lewatKini"></span>
+    </div>
+    <p class="petunjuk" id="petunjuk">Geser ke samping untuk memutar</p>
+    <div class="tip" id="tipPanggung" hidden></div>
   </div>
-</header>
+  <span class="jangkar" id="kedalaman"></span>
+</section>
 
-<main class="isi">
-  <section class="lebar">
-    <h2 id="judulTren">Jumlah gempa per tahun</h2>
-    <p id="ketTren" aria-live="polite"></p>
-    <div class="kanvas tren"><canvas id="grafikTren" role="img" aria-label="Grafik garis jumlah gempa dari waktu ke waktu"></canvas></div>
+<main>
+  <!-- Adegan 3: satu garis per tahun, seperti kertas seismograf. Digambar oleh cerita.js -->
+  <section class="rekaman" id="rekaman">
+    <div class="isi">
+      <div class="kepala"><h2 class="besar">Bumi tidak pernah diam sebulan penuh</h2>
+      <p class="teks">Satu baris berarti satu tahun. Setiap hentakan adalah satu gempa, makin tinggi makin besar magnitudonya. Jeda terpanjang hanya <b id="jedaTerlama"></b>, dan hari tersibuk mencatat <b id="hariTersibuk"></b>.</p></div>
+      <div class="kertas"><canvas id="kanvasRekaman" role="img" aria-label="Sepuluh garis tahunan dengan hentakan pada setiap gempa"></canvas><div class="tip" id="tipRekaman" hidden></div></div>
+      <p class="kecil"><i class="garisMerah"></i>Merah: magnitudo 7,0 ke atas. Bentuk hentakan digambar dari magnitudo di katalog, bukan rekaman asli alat seismograf.
+        <button type="button" id="ulangRekaman">Gambar ulang</button></p>
+    </div>
   </section>
-  <section>
-    <h2>Jumlah gempa per wilayah</h2>
-    <p id="ketWilayah"></p>
-    <div class="kanvas wilayah"><canvas id="grafikWilayah" role="img" aria-label="Grafik batang jumlah gempa per wilayah"></canvas></div>
+
+  <!-- Adegan 4: energi satu gempa dibandingkan dengan gempa M5,0. Digambar oleh cerita.js -->
+  <section class="energi" id="energi">
+    <div class="isi">
+      <div class="narasi">
+        <h2 class="besar">Naik satu angka, energinya 32 kali lipat</h2>
+        <p class="teks">Satu titik mewakili energi satu gempa magnitudo 5,0. Pilih gempa yang pernah terjadi, atau geser magnitudonya.</p>
+        <div class="pilihan" id="pilihanEnergi"></div>
+        <label class="geserMag">Magnitudo <input type="range" id="geserMag" min="5" max="7.6" step="0.1" value="5"></label>
+      </div>
+      <figure class="ladang">
+        <figcaption aria-live="polite"><b id="magEnergi">M 5,0</b><span id="ketEnergi">satu titik di tengah</span></figcaption>
+        <canvas id="kanvasEnergi" role="img" aria-label="Kumpulan titik yang mewakili energi gempa"></canvas>
+      </figure>
+      <div class="porsi">
+        <h3>Sebelas gempa melepas lebih dari separuh energi</h3>
+        <p>Gempa magnitudo 7,0 ke atas hanya 0,6% dari jumlah kejadian, tetapi menyumbang sekitar 57% energi selama sepuluh tahun.</p>
+        <div class="kanvas"><canvas id="grafikEnergi" role="img" aria-label="Grafik batang bertumpuk: porsi jumlah gempa dan porsi energi menurut magnitudo"></canvas></div>
+        <p class="kecil">Perkiraan dari rumus Gutenberg-Richter, log E = 4,8 + 1,5M.</p>
+      </div>
+    </div>
   </section>
-  <section>
-    <h2>Proporsi kedalaman</h2>
-    <p id="ketKedalaman"></p>
-    <div class="kanvas kedalaman"><canvas id="grafikKedalaman" role="img" aria-label="Diagram donat proporsi kedalaman gempa"></canvas></div>
-  </section>
-  <section class="lebar">
-    <h2>Sepuluh gempa terkuat</h2>
-    <p>Mengikuti filter yang dipilih. Waktu dalam WIB.</p>
-    <div class="gulir"><table>
-      <thead><tr><th>Waktu</th><th>Lokasi acuan</th><th>Wilayah</th><th class="n">Magnitudo</th><th class="n">Kedalaman</th></tr></thead>
-      <tbody id="tabel"></tbody>
-    </table></div>
+
+  <!-- Bagian 5: dashboard Chart.js dengan filter. Digambar oleh app.js -->
+  <section class="jelajah" id="jelajah">
+    <div class="isi">
+      <h2 class="besar">Jelajahi sendiri datanya</h2>
+      <form class="filter" id="filter">
+        <label>Wilayah <select id="wilayah"><option value="">Seluruh Indonesia</option></select></label>
+        <label>Tahun <select id="tahun"><option value="">2016–2025</option></select></label>
+        <label>Magnitudo <select id="magnitudo">
+          <option value="5">5,0 ke atas</option><option value="5.5">5,5 ke atas</option>
+          <option value="6">6,0 ke atas</option><option value="7">7,0 ke atas</option></select></label>
+        <button type="button" id="putar">Putar per tahun</button>
+        <button type="reset" class="polos">Atur ulang</button>
+      </form>
+
+      <dl class="angka">
+        <div class="utama"><dt>Jumlah gempa</dt><dd id="kpiJumlah">0</dd><dd class="ket" id="ketJumlah"></dd></div>
+        <div><dt>Magnitudo 6,0 ke atas</dt><dd id="kpiBesar">0</dd><dd class="ket" id="ketBesar"></dd></div>
+        <div><dt>Gempa dangkal</dt><dd id="kpiDangkal">0</dd><dd class="ket" id="ketDangkal"></dd></div>
+        <div><dt>Gempa terkuat</dt><dd id="kpiKuat">0</dd><dd class="ket" id="ketKuat"></dd></div>
+      </dl>
+
+      <figure class="peta" id="bagianPeta">
+        <div class="kanvas"><canvas id="grafikPeta" role="img" aria-label="Peta episentrum gempa di Indonesia"></canvas></div>
+        <figcaption>
+          <span><i class="titik dangkal"></i>Dangkal, di bawah 70 km</span>
+          <span><i class="titik menengah"></i>Menengah, 70–300 km</span>
+          <span><i class="titik dalam"></i>Dalam, di atas 300 km</span>
+          <span>Lingkaran makin besar, magnitudo makin tinggi</span>
+        </figcaption>
+      </figure>
+
+      <div class="kisi">
+        <section class="tren" id="bagianTren">
+          <h3 id="judulTren">Jumlah gempa per tahun</h3>
+          <p id="ketTren" aria-live="polite"></p>
+          <div class="kanvas"><canvas id="grafikTren" role="img" aria-label="Grafik garis jumlah gempa dari waktu ke waktu"></canvas></div>
+        </section>
+        <section class="jam" id="bagianJam">
+          <h3>Gempa tidak mengenal jam</h3>
+          <p id="ketJam"></p>
+          <div class="kanvas"><canvas id="grafikJam" role="img" aria-label="Diagram polar jumlah gempa pada setiap jam"></canvas></div>
+        </section>
+        <section class="daerah" id="bagianWilayah">
+          <h3>Wilayah dan kedalamannya</h3>
+          <p id="ketWilayah"></p>
+          <div class="kanvas"><canvas id="grafikWilayah" role="img" aria-label="Grafik batang bertumpuk jumlah gempa per wilayah dan kedalaman"></canvas></div>
+        </section>
+        <section class="terkuat" id="bagianTabel">
+          <h3>Sepuluh gempa terkuat</h3>
+          <p>Mengikuti filter yang dipilih. Waktu dalam WIB.</p>
+          <table>
+            <thead><tr><th>Magnitudo</th><th>Lokasi acuan</th><th>Waktu</th><th class="n">Kedalaman</th></tr></thead>
+            <tbody id="tabel"></tbody>
+          </table>
+        </section>
+      </div>
+    </div>
   </section>
 </main>
 
-<footer class="isi">
-  <h2>Sumber dan catatan data</h2>
-  <p>Data gempa: <a href="https://earthquake.usgs.gov/earthquakes/search/">USGS Earthquake Catalog</a>, https://earthquake.usgs.gov/earthquakes/search/, diunduh 25 Desember 2026. Garis pantai: <a href="https://www.naturalearthdata.com/">Natural Earth</a>.</p>
-  <p>Wilayah ditentukan dari kota atau laut acuan terdekat yang dicatat USGS, sehingga gempa di laut masuk ke wilayah kota terdekatnya. Sebagian gempa memakai kedalaman baku 10, 33, atau 35 km karena kedalaman sebenarnya sulit dihitung. Untuk informasi resmi dan peringatan dini, buka <a href="https://www.bmkg.go.id/">BMKG</a>.</p>
+<footer>
+  <div class="isi">
+    <h2>Sumber dan catatan data</h2>
+    <p>Data gempa: <a href="https://earthquake.usgs.gov/earthquakes/search/">USGS Earthquake Catalog</a>, https://earthquake.usgs.gov/earthquakes/search/, diunduh 25 Desember 2026. Garis pantai: <a href="https://www.naturalearthdata.com/">Natural Earth</a>.</p>
+    <p>Wilayah ditentukan dari kota atau laut acuan terdekat yang dicatat USGS, sehingga gempa di laut masuk ke wilayah kota terdekatnya. Sebagian gempa memakai kedalaman baku 10, 33, atau 35 km karena kedalaman sebenarnya sulit dihitung. Untuk informasi resmi dan peringatan dini, buka <a href="https://www.bmkg.go.id/">BMKG</a>.</p>
+  </div>
 </footer>
 </body>
 </html>

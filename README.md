@@ -1,18 +1,34 @@
 # Lindu: Gempa Indonesia 2016–2025
 
-> Dashboard interaktif 1.747 gempa bumi bermagnitudo 5,0 ke atas di Indonesia selama 2016–2025, dengan data dari USGS Earthquake Catalog.
+> Cerita data interaktif tentang 1.747 gempa bumi bermagnitudo 5,0 ke atas di Indonesia selama 2016–2025, dengan data dari USGS Earthquake Catalog.
 
 Demo: https://lindu-gempa-indonesia.vercel.app
 
 ## Isi Dashboard
 
-- Peta episentrum (scatter): lokasi, magnitudo, dan kedalaman setiap gempa
-- Chart 1: grafik garis, jumlah gempa per tahun atau per bulan jika satu tahun dipilih
-- Chart 2: grafik batang, jumlah gempa di tujuh wilayah
-- Chart 3: diagram donat, proporsi gempa dangkal, menengah, dan dalam
+Halaman dibaca dari atas ke bawah sebagai satu cerita, lalu ditutup dengan dashboard yang bisa disaring.
+
+Visualisasi Canvas buatan sendiri:
+
+- Peta putar ulang: sepuluh tahun gempa muncul berurutan dalam sekitar satu menit
+- Penyelaman 3D: peta dimiringkan, lalu gempa dilihat sampai kedalaman 652,5 km dan dari samping
+- Rekaman sepuluh tahun: satu garis per tahun dengan gaya kertas seismograf
+- Ladang titik: energi satu gempa dibandingkan dengan gempa magnitudo 5,0
+
+Chart.js:
+
+- Chart 1: peta episentrum (scatter), lokasi, magnitudo, dan kedalaman setiap gempa
+- Chart 2: grafik garis, jumlah gempa per tahun atau per bulan jika satu tahun dipilih
+- Chart 3: diagram polar, jumlah gempa pada setiap jam
+- Chart 4: batang bertumpuk, jumlah gempa per wilayah menurut kedalaman
+- Chart 5: batang 100%, porsi jumlah gempa dan porsi energi menurut magnitudo
 - Tabel: sepuluh gempa terkuat sesuai filter
-- Fitur interaktif: filter wilayah, tahun, dan magnitudo; klik batang untuk memilih wilayah; tombol Putar per tahun; tooltip
-- Animasi: grafik muncul bertahap, angka ringkasan menghitung naik (count-up), dan bagian halaman muncul perlahan (fade-in)
+
+Fitur interaktif: filter wilayah, tahun, dan magnitudo; klik tahun atau batang untuk menyaring; penggeser waktu, jeda, dan suara; tarik ke samping untuk memutar peta 3D; penggeser magnitudo; tooltip.
+
+Animasi: gelombang gempa di peta, huruf judul yang ikut bergoyang, kamera yang bergerak mengikuti gulir, pena yang menggambar rekaman, titik energi yang tumbuh, dan angka ringkasan yang menghitung naik. Animasi dikurangi otomatis jika pengguna mengaktifkan pengaturan kurangi gerakan.
+
+Berkas: `app.js` (dashboard Chart.js), `adegan.js` (peta dan penyelaman), `cerita.js` (rekaman dan energi).
 
 ## Sumber Data
 
@@ -29,7 +45,9 @@ Data diunduh pada 25 Desember 2026. Berkas asli ada di `data/usgs_gempa_mentah.c
 
 ## Teknologi
 
-- Chart.js (visualisasi)
+- Chart.js (grafik)
+- Canvas API (peta putar ulang, tampilan 3D, rekaman, dan energi)
+- Web Audio API (suara gempa)
 - HTML + CSS + JavaScript
 - Python (pengolahan data)
 - Vercel (deployment)
